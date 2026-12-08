@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="以四個教學分頁探索雙機操作、3D 標籤與李賽氏圖形。">
+  <meta name="theme-color" content="#0b1120">
+  <title>函數波產生器與示波器 3D 互動實驗室｜電子實習版</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./assets/css/tailwind.css">
+  <link rel="stylesheet" href="./assets/css/lab.css">
+  <script defer src="./assets/vendor/three.min.js"></script>
+  <script defer src="./assets/vendor/OrbitControls.js"></script>
+  <script defer src="./assets/vendor/gsap.min.js"></script>
+  <script defer src="./assets/vendor/Tone.js"></script>
+  <script defer src="./assets/js/layout.js"></script>
+  <script defer src="./assets/js/app.js"></script>
+  <script defer src="./assets/js/pwa.js"></script>
+</head>
+<body data-lab="03" class="select-none">
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container" role="region" aria-label="3D 實驗室互動場景"></div>
+
+  <!-- 3D Floating Labels Layer -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Top Utility Header -->
+  <header class="lab-header fixed top-2 left-2 right-2 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Title -->
+    <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto shadow-lg lab-brand">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-emerald-400 flex items-center justify-center text-slate-950 font-black text-lg shadow-inner">
+        ∿
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-white leading-tight">函數波產生器與示波器 3D 實驗室</h1>
+        <p class="text-[11px] text-sky-300/90 hidden sm:block">高一物理與電子實習互動教學・拖曳旋轉／滾輪縮放</p>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto lab-actions">
+      <button id="btn-home-view" class="glass hover:bg-sky-500/30 active:scale-95 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 text-sky-100 border border-sky-400/40 shadow-lg transition">
+        <span>🏠</span><span>回到全景</span>
+      </button>
+
+      <button id="btn-voice-toggle" class="glass hover:bg-emerald-500/25 active:scale-95 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 text-emerald-300 border border-emerald-400/40 shadow-lg transition" title="開關語音教學">
+        <span>🗣️</span><span class="hidden sm:inline">語音開</span>
+      </button>
+
+      <button id="btn-audio-toggle" class="glass hover:bg-amber-500/25 active:scale-95 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 text-slate-300 border border-slate-500/40 shadow-lg transition" title="開關訊號聲音 (Tone.js)">
+        <span>🔇</span><span class="hidden sm:inline">訊號音關</span>
+      </button>
+
+      <button id="btn-labels-toggle" class="glass hover:bg-indigo-500/25 active:scale-95 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 text-indigo-300 border border-indigo-400/40 shadow-lg transition" title="顯示/隱藏 3D 標籤">
+        <span>🏷️</span><span class="hidden md:inline">3D標籤</span>
+      </button>
+
+      <button id="btn-drawer-toggle" aria-expanded="false" aria-controls="control-drawer" class="glass hover:bg-slate-700/80 active:scale-95 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 text-white border border-slate-400/40 shadow-lg transition">
+        <span id="drawer-toggle-icon">🎛️</span><span id="drawer-toggle-text">收合面板</span>
+      </button>
+    </div>
+  <div class="lab-camera-bar lab-camera-bar--vertical fixed top-16 sm:top-20 left-2 z-20 flex flex-row sm:flex-col gap-1.5 pointer-events-auto max-w-[calc(100vw-16px)] overflow-x-auto pb-1">
+    <button data-cam="overview" class="cam-btn glass-light hover:bg-sky-500/30 text-[11px] sm:text-xs px-2.5 py-1.5 rounded-xl text-slate-100 whitespace-nowrap transition flex items-center gap-1.5 shadow">
+      <span>🔭</span><span>實驗室全景</span>
+    </button>
+    <button data-cam="fg" class="cam-btn glass-light hover:bg-sky-500/30 text-[11px] sm:text-xs px-2.5 py-1.5 rounded-xl text-slate-100 whitespace-nowrap transition flex items-center gap-1.5 shadow">
+      <span>⚡</span><span>函數波產生器</span>
+    </button>
+    <button data-cam="scope" class="cam-btn glass-light hover:bg-sky-500/30 text-[11px] sm:text-xs px-2.5 py-1.5 rounded-xl text-slate-100 whitespace-nowrap transition flex items-center gap-1.5 shadow">
+      <span>📺</span><span>示波器螢幕</span>
+    </button>
+    <button data-cam="bench" class="cam-btn glass-light hover:bg-sky-500/30 text-[11px] sm:text-xs px-2.5 py-1.5 rounded-xl text-slate-100 whitespace-nowrap transition flex items-center gap-1.5 shadow">
+      <span>🎛️</span><span>雙機操作</span>
+    </button>
+    <button data-cam="board" class="cam-btn glass-light hover:bg-sky-500/30 text-[11px] sm:text-xs px-2.5 py-1.5 rounded-xl text-slate-100 whitespace-nowrap transition flex items-center gap-1.5 shadow">
+      <span>🖥️</span><span>教學大螢幕</span>
+    </button>
+  </div>
+  </header>
+
+  <!-- Bottom Floating Subtitle & Voice Dialogue Bar -->
+  <div id="subtitle-bar" class="lab-caption fixed bottom-14 md:bottom-3 left-2 right-2 md:right-[410px] z-20 pointer-events-auto transition-all duration-300">
+    <div class="glass rounded-2xl p-3 shadow-2xl border border-sky-400/30 flex items-start gap-3 max-w-2xl">
+      <div id="speaker-avatar" class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-xl shrink-0">
+        👨‍🏫
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2 mb-0.5">
+          <span id="speaker-name" class="text-xs font-bold text-sky-300 tracking-wide">陳老師（物理實驗室導覽）</span>
+          <div class="flex items-center gap-1.5">
+            <select id="voice-rate" class="bg-slate-800/90 text-[11px] text-slate-200 rounded-lg px-1.5 py-0.5 border border-slate-600/60 outline-none" title="語音速度">
+              <option value="0.9">0.9x</option>
+              <option value="1.05" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+            </select>
+            <button id="btn-replay-speech" class="text-xs bg-sky-500/20 hover:bg-sky-500/40 text-sky-200 px-2 py-0.5 rounded-lg border border-sky-400/30 transition" title="重播語音">
+              🔁 重播
+            </button>
+          </div>
+        </div>
+        <p id="subtitle-text" tabindex="0" aria-label="語音字幕" class="text-xs sm:text-sm text-slate-100 leading-relaxed">
+          歡迎來到 3D 電子物理實驗室！你可以直接點擊實驗桌上的函數波產生器、示波器或現場的老師與同學，也可以用右側面板調整波形、頻率與李賽氏圖形。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapsible Responsive Control Drawer (Right on Desktop, Bottom Sheet on Mobile) -->
+  <aside id="control-drawer" aria-label="教學面板" class="lab-panel fixed z-30 glass shadow-2xl flex flex-col
+    bottom-0 left-0 right-0 h-[56vh] rounded-t-3xl border-t border-sky-400/30
+    md:top-20 md:bottom-3 md:left-auto md:right-3 md:w-[390px] md:h-auto md:rounded-2xl md:border">
+
+    <!-- Mobile Drag Handle / Header -->
+    <button type="button" id="mobile-sheet-header" class="md:hidden lab-sheet-handle flex items-center justify-center py-2 cursor-pointer border-b border-slate-700/60">
+      <span aria-hidden="true" class="w-12 h-1.5 rounded-full bg-slate-500/80"></span>
+      <span class="ml-2 text-xs text-slate-300 font-medium">收合控制面板</span>
+    </button>
+
+    <!-- 4 Navigation Tabs -->
+    <div class="grid grid-cols-4 gap-1 p-2 border-b border-slate-700/70 shrink-0">
+      <button data-tab="guide" class="tab-btn active-tab text-xs font-bold py-2 px-1 rounded-xl bg-sky-500/25 text-sky-200 border border-sky-400/50 transition flex flex-col items-center gap-0.5">
+        <span>🔍</span><span>介面導覽</span>
+      </button>
+      <button data-tab="controls" class="tab-btn text-xs font-bold py-2 px-1 rounded-xl bg-slate-800/60 text-slate-300 border border-transparent hover:bg-slate-700/60 transition flex flex-col items-center gap-0.5">
+        <span>🎛️</span><span>儀器操作</span>
+      </button>
+      <button data-tab="apps" class="tab-btn text-xs font-bold py-2 px-1 rounded-xl bg-slate-800/60 text-slate-300 border border-transparent hover:bg-slate-700/60 transition flex flex-col items-center gap-0.5">
+        <span>✨</span><span>應用實例</span>
+      </button>
+      <button data-tab="missions" class="tab-btn text-xs font-bold py-2 px-1 rounded-xl bg-slate-800/60 text-slate-300 border border-transparent hover:bg-slate-700/60 transition flex flex-col items-center gap-0.5 relative">
+        <span>🎯</span><span>實驗任務</span>
+        <span id="mission-badge" class="absolute top-1 right-1.5 text-[10px] bg-emerald-500 text-slate-950 font-black px-1.5 rounded-full">0/4</span>
+      </button>
+    </div>
+
+    <!-- Scrollable Tab Content Area -->
+    <div class="flex-1 overflow-y-auto p-3 space-y-3 text-sm">
+
+      <!-- ==================== TAB 1: 介面導覽 ==================== -->
+      <div id="tab-guide" class="tab-pane space-y-3">
+        <!-- Active Info Card -->
+        <div id="guide-card" class="rounded-2xl p-3.5 bg-gradient-to-br from-sky-900/50 to-slate-900/80 border border-sky-400/35 shadow-inner">
+          <div class="flex items-center justify-between mb-1">
+            <span id="guide-card-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300">互動導覽</span>
+            <span class="text-[11px] text-slate-400">點擊下方項目或直接點 3D 模型</span>
+          </div>
+          <h3 id="guide-card-title" class="text-base font-bold text-white mb-1.5">認識實驗室兩大主角</h3>
+          <p id="guide-card-desc" class="text-xs text-slate-200 leading-relaxed mb-2">
+            <b>函數波產生器</b>就像「樂器」，負責產生各種頻率與形狀的電訊號；<b>示波器</b>就像「高速攝影機」，把看不見的電壓變化畫在螢幕上！
+          </p>
+          <div id="guide-card-analogy" class="text-xs bg-slate-950/60 rounded-xl p-2 text-amber-200/95 border border-amber-400/25">
+            💡 生活比喻：函數波產生器＝發出聲音的音叉，示波器＝能看見聲波起伏的魔法螢幕。
+          </div>
+        </div>
+
+        <!-- Component List -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-sky-300 px-1 flex items-center gap-1">
+            <span>⚡</span><span>函數波產生器 (Function Generator)</span>
+          </div>
+          <div id="guide-list-fg" class="grid grid-cols-2 gap-1.5"></div>
+
+          <div class="text-xs font-bold text-emerald-300 px-1 pt-2 flex items-center gap-1">
+            <span>📺</span><span>數位示波器 (Oscilloscope)</span>
+          </div>
+          <div id="guide-list-scope" class="grid grid-cols-2 gap-1.5"></div>
+
+          <div class="text-xs font-bold text-amber-300 px-1 pt-2 flex items-center gap-1">
+            <span>🧑‍🔬</span><span>實驗室人物互動</span>
+          </div>
+          <div id="guide-list-chars" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 2: 儀器操作 ==================== -->
+      <div id="tab-controls" class="tab-pane hidden space-y-3">
+        <!-- Audio Monitor Box -->
+        <div class="rounded-2xl p-3 bg-amber-950/30 border border-amber-400/30 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">🔊 即時訊號聲音 (Tone.js)</span>
+            <button id="ctrl-audio-btn" class="text-xs font-bold px-3 py-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-600 hover:bg-amber-500/30 transition">
+              開啟聲音
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-300 w-10">音量</span>
+            <input id="ctrl-audio-vol" type="range" min="-36" max="-6" step="1" value="-18" />
+            <span id="val-audio-vol" class="text-[11px] font-mono text-amber-200 w-10 text-right">-18dB</span>
+          </div>
+        </div>
+
+        <!-- Function Generator Controls -->
+        <div class="rounded-2xl p-3 bg-slate-900/75 border border-sky-400/30 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+            <span class="text-xs font-bold text-sky-300">⚡ 函數波產生器</span>
+            <div class="flex gap-1">
+              <button id="btn-ch1-out" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/30 text-emerald-200 border border-emerald-400/60">CH1 ON</button>
+              <button id="btn-ch2-out" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/30 text-emerald-200 border border-emerald-400/60">CH2 ON</button>
+            </div>
+          </div>
+
+          <!-- Active Channel Selector -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-950/60 p-1 rounded-xl">
+            <button id="sel-edit-ch1" class="text-xs font-bold py-1 rounded-lg bg-yellow-500/25 text-yellow-200 border border-yellow-400/50">調整 CH1 (黃)</button>
+            <button id="sel-edit-ch2" class="text-xs font-bold py-1 rounded-lg text-slate-400 hover:text-cyan-200">調整 CH2 (青)</button>
+          </div>
+
+          <!-- Waveform Selector -->
+          <div>
+            <div class="text-[11px] text-slate-400 mb-1">波形形狀 (Waveform)</div>
+            <div class="grid grid-cols-4 gap-1">
+              <button data-wave="sine" class="wave-btn text-xs py-1.5 rounded-lg bg-sky-500/30 text-white border border-sky-400/60 font-semibold">∿ 正弦</button>
+              <button data-wave="square" class="wave-btn text-xs py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">⊓ 方波</button>
+              <button data-wave="triangle" class="wave-btn text-xs py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">⋀ 三角</button>
+              <button data-wave="sawtooth" class="wave-btn text-xs py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">⩘ 鋸齒</button>
+            </div>
+          </div>
+
+          <!-- Frequency -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">頻率 (Frequency)</span>
+              <span id="val-freq" class="font-mono font-bold text-sky-300">500 Hz</span>
+            </div>
+            <input id="ctrl-freq" type="range" min="100" max="2000" step="10" value="500" />
+          </div>
+
+          <!-- Amplitude Vpp -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">峰對峰振幅 (Vpp)</span>
+              <span id="val-amp" class="font-mono font-bold text-sky-300">4.0 Vpp</span>
+            </div>
+            <input id="ctrl-amp" type="range" min="0.5" max="10" step="0.1" value="4.0" />
+          </div>
+
+          <!-- DC Offset -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">直流偏壓 (DC Offset)</span>
+              <span id="val-offset" class="font-mono font-bold text-sky-300">0.0 V</span>
+            </div>
+            <input id="ctrl-offset" type="range" min="-3" max="3" step="0.1" value="0" />
+          </div>
+
+          <!-- Phase Difference -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">CH2 相位差 (Δφ)</span>
+              <span id="val-phase" class="font-mono font-bold text-cyan-300">90°</span>
+            </div>
+            <input id="ctrl-phase" type="range" min="0" max="360" step="1" value="90" />
+          </div>
+        </div>
+
+        <!-- Oscilloscope Controls -->
+        <div class="rounded-2xl p-3 bg-slate-900/75 border border-emerald-400/30 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+            <span class="text-xs font-bold text-emerald-300">📺 數位示波器</span>
+            <div class="flex gap-1">
+              <button id="btn-autoset" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/50 transition">⚡ Auto-Set</button>
+              <button id="btn-runhold" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/50 transition">⏸ 暫停</button>
+            </div>
+          </div>
+
+          <!-- Mode Switch: Y-T vs X-Y -->
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-mode-yt" class="text-xs font-bold py-1.5 rounded-xl bg-emerald-500/30 text-emerald-100 border border-emerald-400/60">📈 Y-T 時間域</button>
+            <button id="btn-mode-xy" class="text-xs font-bold py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">🌀 X-Y 李賽氏</button>
+          </div>
+
+          <!-- Auto Phase Sweep (useful in X-Y) -->
+          <div class="flex items-center justify-between bg-slate-950/60 px-2.5 py-1.5 rounded-xl">
+            <span class="text-xs text-cyan-200">🔄 自動相位掃描 (動態李賽氏)</span>
+            <button id="btn-phase-sweep" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-600">關閉</button>
+          </div>
+
+          <!-- VOLTS/DIV & TIME/DIV -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">垂直 VOLTS/DIV</label>
+              <select id="ctrl-vdiv" class="w-full bg-slate-800 text-xs font-mono text-white rounded-xl p-2 border border-slate-600 outline-none">
+                <option value="0.5">0.5 V / 格</option>
+                <option value="1" selected>1.0 V / 格</option>
+                <option value="2">2.0 V / 格</option>
+                <option value="5">5.0 V / 格</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">水平 TIME/DIV</label>
+              <select id="ctrl-tdiv" class="w-full bg-slate-800 text-xs font-mono text-white rounded-xl p-2 border border-slate-600 outline-none">
+                <option value="0.2">0.2 ms / 格</option>
+                <option value="0.5" selected>0.5 ms / 格</option>
+                <option value="1">1.0 ms / 格</option>
+                <option value="2">2.0 ms / 格</option>
+                <option value="5">5.0 ms / 格</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Coupling DC / AC / GND -->
+          <div>
+            <div class="text-[11px] text-slate-400 mb-1">輸入耦合模式 (Coupling)</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-coupling="DC" class="coup-btn text-xs font-bold py-1.5 rounded-xl bg-emerald-500/30 text-emerald-100 border border-emerald-400/60">DC 直流</button>
+              <button data-coupling="AC" class="coup-btn text-xs font-bold py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">AC 交流</button>
+              <button data-coupling="GND" class="coup-btn text-xs font-bold py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">GND 接地</button>
+            </div>
+          </div>
+
+          <!-- Trigger Level -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">觸發準位 (Trigger Level)</span>
+              <span id="val-trig" class="font-mono font-bold text-amber-300">0.0 V (已鎖定)</span>
+            </div>
+            <input id="ctrl-trig" type="range" min="-5" max="5" step="0.1" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 3: 應用實例 ==================== -->
+      <div id="tab-apps" class="tab-pane hidden space-y-2.5">
+        <div class="text-xs text-slate-300 bg-slate-900/70 p-2.5 rounded-xl border border-slate-700/70">
+          點擊下方實例，系統會自動旋轉旋鈕、切換示波器模式並由老師或同學語音解說原理！
+        </div>
+        <div id="presets-container" class="space-y-2"></div>
+      </div>
+
+      <!-- ==================== TAB 4: 實驗任務 ==================== -->
+      <div id="tab-missions" class="tab-pane hidden space-y-2.5">
+        <div class="rounded-2xl p-3 bg-gradient-to-r from-indigo-900/60 to-sky-900/50 border border-indigo-400/40 flex items-center gap-3">
+          <div class="text-2xl">🤖</div>
+          <div class="text-xs text-indigo-100 leading-relaxed">
+            <b class="text-sky-300">波波助教機器人：</b>完成以下 4 個高一物理實驗挑戰！系統會即時偵測你的儀器設定並自動過關。
+          </div>
+        </div>
+        <div id="missions-container" class="space-y-2"></div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Toast Notification (replaces alert) -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div class="glass px-4 py-2.5 rounded-2xl border border-emerald-400/60 text-emerald-200 text-sm font-bold shadow-2xl flex items-center gap-2">
+      <span id="toast-icon">🎉</span>
+      <span id="toast-msg">任務完成！</span>
+    </div>
+  </div>
+
+  <!-- Main Application Script -->
+  <p id="webgl-message" class="lab-unavailable" role="status" hidden>此瀏覽器無法啟動 3D 場景。請確認瀏覽器已啟用 WebGL 和硬體加速，再重新開啟網頁。</p>
+  <noscript><p class="lab-unavailable">請啟用 JavaScript 以操作 3D 實驗室。</p></noscript>
+</body>
+</html>
